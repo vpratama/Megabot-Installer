@@ -1,0 +1,19 @@
+# Generated PXE boot configuration
+boot/pxelinux.cfg/
+
+# Generated/mounted ISO content
+boot/iso-mounted/
+boot/patched/
+
+# Generated UEFI menu
+boot/uefi_menu.txt
+
+# Ignore all files inside isos/ but keep the folder itself
+isos/*
+!isos/.gitkeep
+
+# env files
+.env
+
+# Python cached files
+__pycache__
