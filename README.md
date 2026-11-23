@@ -449,6 +449,133 @@ python isolisting.py
 
 Peringatan ini muncul saat initrd ISO tidak memiliki segmen terkompresi yang dikenali. Skrip kini mendeteksi **zstd, gzip, XZ, dan bzip2** (Clonezilla i686 memakai XZ, Debian netinst memakai gzip), jadi warning ini seharusnya tidak muncul lagi untuk ISO yang disertakan. Jika tetap muncul untuk ISO lain, boot masih dapat berjalan; hanya overlay cpio yang dilewati.
 
+### Clonezilla di peoplebot: "Unable to mount /home/partimag"
+
+Ada dua penyebab yang saling terkait:
+
+1. `prep-ocsroot` mensyaratkan `/home/partimag` benar-benar menjadi **mountpoint**, bukan sekadar direktori kosong.
+2. Clonezilla mencoba `mount -t cifs //192.168.254.100/backup ... vers=3.0`, tetapi kernel Ubuntu 12.04 di peoplebot adalah **3.2** dan tidak mendukung SMB2/SMB3. Hasilnya `mount error(95): Operation not supported`.
+
+Solusinya: siapkan share Samba di host dengan SMB1/NTLM, pasang manual di robot memakai `vers=1.0,sec=ntlmssp`, lalu jalankan Clonezilla dengan opsi `-k` supaya tidak mencoba mount ulang.
+
+#### 1. Share Samba di host (192.168.254.100)
+
+```bash
+sudo mkdir -p /srv/samba/backup
+sudo chown luminaire:luminaire /srv/samba/backup
+sudo chmod 775 /srv/samba/backup
+
+# Tambahkan ke /etc/samba/smb.conf
+[backup]
+   comment = Clonezilla images for peoplebot
+   path = /srv/samba/backup
+   browseable = yes
+   read only = no
+   valid users = luminaire
+   create mask = 0664
+   directory mask = 0775
+```
+
+Agar kernel 3.2 bisa negosiasi, di bagian `[global]` tambahkan/ubah:
+
+```ini
+   server min protocol = NT1
+   ntlm auth = yes
+```
+
+> **Catatan keamanan:** SMB1/NTLMv1 hanya diperlukan karena robot masih memakai kernel 3.2. Batasi akses port 139/445 hanya dari `192.168.254.1` jika firewall tersedia.
+
+Lalu daftarkan pengguna Samba dan restart **service `smb.service`** (bukan `smbd.service`):
+
+```bash
+sudo smbpasswd -a luminaire
+sudo smbpasswd -e luminaire
+sudo systemctl restart smb.service
+testparm -s | grep -A9 '^\[backup\]'
+```
+
+#### 2. Mount permanen di peoplebot
+
+Instal helper CIFS dan simpan kredensial:
+
+```bash
+sudo apt-get install -y cifs-utils
+sudo mkdir -p /home/partimag
+
+sudo tee /etc/samba/backup.creds >/dev/null <<'EOF'
+username=luminaire
+password=nf125sc
+domain=WORKGROUP
+EOF
+sudo chmod 600 /etc/samba/backup.creds
+```
+
+Jika sebelumnya mengikuti prosedur loop image lama, hapus entri lama lebih dulu:
+
+```bash
+sudo sed -i '/partimag/d' /etc/fstab
+```
+
+Tambahkan mount CIFS ke `/etc/fstab`:
+
+```bash
+echo '//192.168.254.100/backup /home/partimag cifs credentials=/etc/samba/backup.creds,vers=1.0,sec=ntlmssp,iocharset=utf8,_netdev 0 0' | sudo tee -a /etc/fstab
+sudo mount -a
+mountpoint /home/partimag   # harus: "/home/partimag is a mountpoint"
+```
+
+#### 3. Jalankan Clonezilla lewat SSH
+
+Gunakan PTY agar menu `dialog`/`whiptail` tampil, dan **`-k`** untuk melewati `prep-ocsroot` karena `/home/partimag` sudah dipasang:
+
+```bash
+ssh -tt peoplebot@192.168.254.1 'sudo clonezilla -k -l en'
+```
+
+Hasil image tersimpan di `/home/partimag` (share `//192.168.254.100/backup`). Karena entri `/etc/fstab` bersifat persisten, mount otomatis kembali setelah reboot.
+
+#### 4. Backup batch tanpa reboot (mode `dd`)
+
+Root LV `peoplebot-root` aktif dan tidak bisa diclone dengan `partclone.ext4`; VG juga tidak punya free extent untuk snapshot. Karena itu image dibuat crash-consistent dengan `dd` seluruh blok, dikompresi `gzip`.
+
+Stack lama di peoplebot memerlukan penyesuaian di `/etc/drbl/drbl-ocs.conf`:
+
+```bash
+# partclone 0.2.43 tidak mendukung -z (bucket size)
+PARTCLONE_SAVE_OPT_INIT=""
+PARTCLONE_RESTORE_OPT_INIT=""
+PARTCLONE_RESTORE_ONTHEFLY_OPT_INIT=""
+
+# pakai dd asli, bukan partclone.dd (versi ini mencetak usage tanpa -c)
+S2S_IMAGE_PROG_IN_OCS="dd"
+dd_report_interval="20"
+```
+
+Jangan pakai `-z1p` (`pigz 2.1.6` tidak mengenal `--rsyncable`). Gunakan `-z1` agar memakai `gzip 1.4` yang mendukung opsi tersebut. Jalankan lewat SSH tanpa PTY:
+
+```bash
+ssh -o IdentitiesOnly=yes -i ~/.ssh/peoplebot_clone_key \
+  -o PubkeyAcceptedAlgorithms=+ssh-rsa \
+  -o HostKeyAlgorithms=+ssh-rsa,rsa-sha2-256,rsa-sha2-512 \
+  peoplebot@192.168.254.1 \
+  'IMG="peoplebot-full-$(date +%Y%m%d-%H%M%S)";
+   echo peoplebot | sudo -S -p "" nohup /usr/sbin/ocs-sr \
+     -b -or /home/partimag -noabo -sfsck -senc \
+     -q1 -j2 -z1 -nogui -p command savedisk "$IMG" sda \
+     >/tmp/clonezilla-backup-$IMG.log 2>&1 &'
+```
+
+Arti opsi penting: `-q1` memaksa `dd`, `-j2` menyalin data tersembunyi (MBR track), `-z1` gzip, `-nogui` batch, dan `-p command` mencegah reboot/poweroff setelah selesai.
+
+Pantau progres langsung dari log (statistik `dd` muncul tiap 20 detik lewat SIGUSR1) dan ukuran berkas:
+
+```bash
+tail -f /tmp/clonezilla-backup-<IMG>.log
+ls -lh /home/partimag/<IMG>/*.dd-img.*
+```
+
+Image akhir harus berisi `disk`, `sda-pt.sf`, `sda-mbr`, `sda-hidden-data-after-mbr`, `blkdev.list`, `blkid.list`, `dmraid.table`, `lvm_peoplebot.conf`, `peoplebot-root.dd-img.*`, dan `peoplebot-root-size`. Jangan reboot atau mematikan robot saat proses berjalan; hentikan hanya bila gagal, lalu hapus folder image yang rusak sebelum mencoba lagi.
+
 ---
 
 ## Platform yang Didukung
