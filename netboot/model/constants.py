@@ -47,8 +47,10 @@ SYSLINUX_SEARCH_DIRS = (
 # ke ukuran ini dan latar PNG dibuat dengan geometri yang sama.
 DEFAULT_CONSOLE_WIDTH = 1366
 DEFAULT_CONSOLE_HEIGHT = 768
-GRUB_MENU_MARGINS = (64, 768, 96, 432)         # kiri, kanan, atas, bawah (lebar)
-GRUB_MENU_MARGINS_SMALL = (32, 288, 48, 216)   # cadangan konsol 640x480
+# Margin Area teks di dalam wallpaper, bukan koordinat ujung kanan/bawah.
+# Nilai lama (768/432) membuat iPXE menyisakan area hitam besar di tepi layar.
+GRUB_MENU_MARGINS = (64, 64, 96, 96)         # kiri, kanan, atas, bawah (piksel)
+GRUB_MENU_MARGINS_SMALL = (32, 32, 48, 48)   # cadangan konsol 640x480
 MEMDISK_CANDIDATES = (
     Path("/usr/lib/syslinux/bios/memdisk"),
     Path("/usr/lib/syslinux/memdisk"),

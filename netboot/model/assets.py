@@ -58,43 +58,66 @@ def validate_bmp(path: Path):
         warn(f"Gagal memvalidasi BMP {path}: {e}")
         return False
 
-def convert_logo_bmp(path: Path, width: int = DEFAULT_CONSOLE_WIDTH, height: int = DEFAULT_CONSOLE_HEIGHT):
-    """Ratakan logo.bmp ke latar gelap bergaya GRUB dengan ukuran framebuffer yang tepat.
+def _full_bleed_background(src: "Image.Image", width: int, height: int):
+    """Buat latar yang benar-benar penuh dari logo, tanpa sisi hitam/kosong.
 
-    Logo yang diberikan adalah BMP 32-bit persegi dengan alpha. Pillow menggabungkannya
-    di atas gradien biru gelap dan menyesuaikan ukurannya tanpa distorsi, lalu menulis
-    BMP 24-bit tanpa kompresi tepat sebesar width x height agar konsol framebuffer
-    iPXE dapat menerimanya sebagai latar layar penuh.
+    Logo diperbesar sampai menutupi seluruh framebuffer sebagai latar buram, lalu
+    versi tajamnya ditempatkan di tengah. Warna dasar diambil dari piksel logo
+    sendiri sehingga area di sekitar logo tidak berubah menjadi hitam.
+    """
+    from PIL import Image, ImageFilter, ImageOps, ImageStat
+
+    width = max(1, int(width))
+    height = max(1, int(height))
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    rgba = src.convert("RGBA")
+
+    if rgba.getchannel("A").getextrema()[0] < 255:
+        contoh = rgba.resize((64, 64), resample)
+        swatches = [p for p in contoh.getdata() if p[3] > 128]
+        if swatches:
+            dasar = tuple(sum(c[i] for c in swatches) // len(swatches) for i in range(3))
+        else:
+            dasar = (180, 184, 196)
+    else:
+        dasar = tuple(int(v) for v in ImageStat.Stat(rgba.convert("RGB")).mean)
+
+    kanvas = Image.new("RGBA", (width, height), dasar + (255,))
+    kanvas.alpha_composite(ImageOps.fit(rgba, (width, height), method=resample))
+    latar = kanvas.convert("RGB").filter(
+        ImageFilter.GaussianBlur(radius=max(6, min(width, height) // 40))
+    )
+
+    tajam = ImageOps.contain(rgba, (int(width * 0.62), int(height * 0.86)), method=resample)
+    x = (width - tajam.width) // 2
+    y = (height - tajam.height) // 2
+    latar.paste(tajam.convert("RGB"), (x, y), tajam.getchannel("A"))
+    return latar
+
+
+def convert_logo_bmp(path: Path, width: int = DEFAULT_CONSOLE_WIDTH, height: int = DEFAULT_CONSOLE_HEIGHT):
+    """Tulis logo.bmp sebagai BMP RGB penuh width x height tanpa area hitam.
+
+    Sumber yang dipakai adalah logo.png (PNG asli dengan alpha) bila tersedia di
+    direktori yang sama. Ini penting karena logo.bmp hasil konversi lama sudah
+    berupa gradien gelap buram; mengubahnya lagi hanya akan memperpanjang areas
+    gelap di tepi layar.
     """
     width = max(1, int(width))
     height = max(1, int(height))
     try:
-        from PIL import Image, ImageDraw, ImageOps
+        from PIL import Image
     except ImportError:
         warn("Pillow tidak tersedia - tidak dapat mengubah ukuran logo.bmp; memakai berkas asli")
         return False
+    sumber = path.parent / "logo.png"
+    if not sumber.is_file() or sumber.stat().st_size == 0:
+        sumber = path
     try:
-        src = Image.open(path).convert("RGBA")
-        base = Image.new("RGBA", (width, height), (0, 0, 0, 255))
-        draw = ImageDraw.Draw(base)
-        for y in range(height):
-            t = (y / max(1, height - 1))
-            draw.line(
-                [(0, y), (width, y)],
-                fill=(int(10 + 18 * t), int(12 + 18 * t), int(24 + 34 * t), 255),
-            )
-        # Biarkan sisi kiri kosong untuk menu teks bergaya GRUB dan letakkan
-        # gambar di sisi kanan. Alpha diratakan agar iPXE melihat RGB biasa.
-        panel_left = int(width * 0.36)
-        panel_width = max(1, width - panel_left - 16)
-        resample = getattr(Image, "Resampling", Image).LANCZOS
-        fitted = ImageOps.contain(src, (panel_width, max(1, height - 64)), method=resample)
-        x = panel_left + ((panel_width - fitted.width) // 2)
-        y = (height - fitted.height) // 2
-        # Tanpa garis pemisah: wallpaper hanya logo di atas gradien.
-        base.alpha_composite(fitted, (x, y))
-        base.convert("RGB").save(path, "BMP")
-        log(f"Mengubah logo.bmp menjadi RGB BMP {width}x{height} ({path.stat().st_size} bita)")
+        with Image.open(sumber) as opened:
+            gambar = _full_bleed_background(opened, width, height)
+        gambar.save(path, "BMP")
+        log(f"Mengubah logo.bmp menjadi RGB BMP {width}x{height} ({path.stat().st_size} bita) dari {sumber.name} - latar penuh tanpa sisi hitam")
         return True
     except Exception as e:
         warn(f"Gagal mengubah logo.bmp ke {width}x{height}: {e}")
@@ -122,7 +145,7 @@ def generate_placeholder_logo(dest: Path, width: int = DEFAULT_CONSOLE_WIDTH, he
         except Exception:
             font = ImageFont.load_default()
             font_small = font
-        draw.text((width//2, height//2 - 40), "DEBIAN BOOKWORM", font=font, anchor="mm", fill=(255, 255, 255))
+        draw.text((width//2, height//2 - 40), "Megabot-Installer", font=font, anchor="mm", fill=(255, 255, 255))
         draw.text((width//2, height//2 + 30), "Menu Boot PXE - BIOS lama - PXELINUX", font=font_small, anchor="mm", fill=(200, 210, 255))
         draw.text((width//2, height//2 + 75), "1. Boot ke Harddisk    2. Boot dari ISO di folder isos", font=font_small, anchor="mm", fill=(255, 255, 255))
         img.save(dest, "BMP")
@@ -269,29 +292,19 @@ def _write_bmp24(dest: Path, width: int, height: int, rows):
             f.write(bgr)
 
 def render_grub_background(src: Path, dest: Path, width: int, height: int):
-    """Render logo.bmp menjadi PNG RGB dengan ukuran persis untuk konsol framebuffer iPXE."""
-    from PIL import Image, ImageDraw, ImageOps
+    """Render logo.bmp menjadi PNG RGB penuh dengan ukuran konsol framebuffer."""
+    from PIL import Image
 
     width = max(1, int(width))
     height = max(1, int(height))
-    im = Image.open(src).convert("RGBA")
-    if im.size != (width, height):
-        # Logo utama berukuran lebar 1366x768; cadangan adalah gambar yang sama
-        # dengan ukuran lebih kecil, jadi jaga rasio dan tambahkan batas bila perlu.
-        base = Image.new("RGBA", (width, height), (10, 12, 24, 255))
-        draw = ImageDraw.Draw(base)
-        for y in range(height):
-            t = (y / max(1, height - 1))
-            draw.line(
-                [(0, y), (width, y)],
-                fill=(int(10 + 18 * t), int(12 + 18 * t), int(24 + 34 * t), 255),
-            )
-        resample = getattr(Image, "Resampling", Image).LANCZOS
-        fitted = ImageOps.contain(im, (width, height), method=resample)
-        base.alpha_composite(fitted, ((width - fitted.width) // 2, (height - fitted.height) // 2))
-        im = base
-    im.convert("RGB").save(dest, "PNG", optimize=True)
-    log(f"Merender {dest} ({dest.stat().st_size} bita, {width}x{height})")
+    with Image.open(src) as opened:
+        im = opened.convert("RGBA")
+    if im.size == (width, height):
+        gambar = im.convert("RGB")
+    else:
+        gambar = _full_bleed_background(im, width, height)
+    gambar.save(dest, "PNG", optimize=True)
+    log(f"Merender {dest} ({dest.stat().st_size} bita, {width}x{height}) - latar penuh tanpa sisi hitam")
 
 
 def prepare_grub_background(tftp_root: Path, use_logo: bool,

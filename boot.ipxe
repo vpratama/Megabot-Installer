@@ -1,5 +1,5 @@
 #!ipxe
-# Netboot Debian Bookworm - BIOS lama lewat iPXE
+# Megabot-Installer - netboot BIOS lama lewat iPXE
 # Disajikan oleh dnsmasq TFTP sebagai boot.ipxe
 # Menu bergaya GRUB dengan 3 pilihan:
 #   1. Boot ke Harddisk
@@ -18,7 +18,7 @@ set menu-default local
 goto show_grub_menu
 
 :show_grub_menu
-console --picture tftp://${next-server}/grub-menu.png --x 1366 --y 768 --left 64 --right 768 --top 96 --bottom 432 || console --picture tftp://${next-server}/grub-menu-640x480.png --x 640 --y 480 --left 32 --right 288 --top 48 --bottom 216 || goto menu_grub_text
+console --picture tftp://${next-server}/grub-menu.png --x 1366 --y 768 --left 64 --right 64 --top 96 --bottom 96 || console --picture tftp://${next-server}/grub-menu-640x480.png --x 640 --y 480 --left 32 --right 32 --top 48 --bottom 48 || goto menu_grub_text
 goto menu_grub
 
 :menu_grub
@@ -26,7 +26,7 @@ colour --basic 7 --rgb 0xffd75f 3 || echo warna sorot tidak didukung
 colour --basic 0 --rgb 0x101018 0 || echo warna latar tidak didukung
 cpair --foreground 3 --background 0 0 || echo cpair tidak didukung
 cpair --foreground 0 --background 3 4 || echo cpair sorot tidak didukung
-menu --name grub GRUB - Menu Boot Debian
+menu --name grub Megabot-Installer
 item --menu grub --key 1 local Boot ke Harddisk
 item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
 item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM
@@ -39,7 +39,7 @@ colour --basic 7 --rgb 0xffd75f 3 || echo warna sorot tidak didukung
 colour --basic 0 --rgb 0x101018 0 || echo warna latar tidak didukung
 cpair --foreground 3 --background 0 0 || echo cpair tidak didukung
 cpair --foreground 0 --background 3 4 || echo cpair sorot tidak didukung
-menu --name grub GRUB - Menu Boot Debian
+menu --name grub Megabot-Installer
 item --menu grub --key 1 local Boot ke Harddisk
 item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
 item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM

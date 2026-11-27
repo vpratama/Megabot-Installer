@@ -95,13 +95,13 @@ def write_pxelinux_config(tftp_root: Path, menu_timeout: int = 10000, menu_defau
 DEFAULT vesamenu.c32
 PROMPT 0
 TIMEOUT {timeout_cs}
-MENU TITLE GRUB - Menu Boot Debian (PXELINUX)
+MENU TITLE Megabot-Installer
 {resolution_line}{background_line}MENU COLOR border       30;40   #00000000 #00000000 none
-MENU COLOR title        1;36;40 #ffffffff #00000000 std
-MENU COLOR sel          7;37;40 #40ffffff #a0000000 std
-MENU COLOR unsel        37;44   #ffffffff #00000000 std
-MENU COLOR hotkey       1;37    #ffffffff #00000000 std
-MENU COLOR hotsel       1;7;37;40 #ff000000 #ffffffff all
+MENU COLOR title        1;34;40 #102040 #00000000 std
+MENU COLOR sel          7;37;40 #ffffff #305080 std
+MENU COLOR unsel        34;40   #203050 #00000000 std
+MENU COLOR hotkey       1;34;40 #102040 #00000000 std
+MENU COLOR hotsel       1;7;37;40 #ffffff #305080 all
 MENU WIDTH 78
 MENU MARGIN 10
 MENU ROWS 6
@@ -159,7 +159,7 @@ initrd tftp://${{next-server}}/{ISO_DIR.as_posix()}/{nama_url}
 boot || goto failed
 exit 0
 """)
-    menu_block = f"""menu --name grub GRUB - Menu Boot Debian
+    menu_block = f"""menu --name grub Megabot-Installer
 {'\n'.join(items)}
 choose --menu grub --default ${{menu-default}} --timeout ${{menu-timeout}} selected || goto failed
 goto ${{selected}}
@@ -198,7 +198,7 @@ goto menu_grub
     daftar_entri = _tulis_daftar_entri(iso_files)
     blok_iso_text = "\n".join(blok_iso)
     content = f"""#!ipxe
-# Netboot Debian Bookworm - BIOS lama lewat iPXE
+# Megabot-Installer - netboot BIOS lama lewat iPXE
 # Disajikan oleh dnsmasq TFTP sebagai boot.ipxe
 # Menu bergaya GRUB dengan {1 + len(iso_files)} pilihan:
 {daftar_entri}
