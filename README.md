@@ -42,7 +42,7 @@ Megabot-Installer/
 
 - Linux dengan Python 3.
 - `dnsmasq` dan berkas SYSLINUX (`pxelinux.0`, modul `.c32`, `memdisk`) tersedia di sistem.
-- Akses `root`/`sudo` karena server mengikat UDP `67` (ProxyDHCP) dan `69` (TFTP).
+- Akses `root`/`sudo` (`CAP_NET_RAW`) karena server menyadap UDP `67` secara pasif lewat `AF_PACKET` (ProxyDHCP) dan menjalankan TFTP di UDP `69`.
 - Antarmuka LAN dengan alamat IP server, misalnya `enp45s0` dengan `10.42.0.1/24`.
 - Klien dengan BIOS/PXE **Legacy**, bukan UEFI.
 
@@ -82,9 +82,11 @@ Setelah klien melakukan PXE boot, menu yang tampil dibuat dari isi `isos/`:
 1. Boot ke Harddisk
 2. Boot ISO debian-bookworm-mini.iso lewat RAM
 3. Boot ISO ghost-4-linux.iso lewat RAM
+4. Boot ISO tiny-core-plus.iso lewat RAM
+5. Boot ISO tiny-core.iso lewat RAM
 ```
 
-Gunakan tombol panah dan `Enter`. Jika tidak ada pilihan sampai batas waktu, sistem memakai `--menu-default`.
+Daftar di atas hanya contoh: setiap berkas `.iso` di `isos/` otomatis menjadi entri berikutnya, diurutkan menurut nama. Gunakan tombol panah dan `Enter`. Jika tidak ada pilihan sampai batas waktu, sistem memakai `--menu-default`.
 
 ## Pemeriksaan cepat
 
@@ -117,6 +119,9 @@ tail -f dnsmasq/dnsmasq.log dnsmasq/proxy-dhcp.log
 
 - **Klien Etherboot/Patrolbot tidak mendapat berkas boot**  
   Periksa `dnsmasq/proxy-dhcp.log`. Responder dalam proses sengaja menangani klien tanpa opsi 93 tanpa mengubah DHCP eksternal.
+
+- **DHCP tidak bekerja setelah masuk ke ISO (misalnya Ghost4Linux)**
+  Jalankan ulang server setelah pembaruan ini. Versi lama mengikat UDP `67` memakai `SO_REUSEADDR`/`SO_REUSEPORT` sehingga bisa menyedot DISCOVER/REQUEST klien di dalam ISO. Versi sekarang **tidak mengikat UDP `67`**: paket disadap pasif lewat `AF_PACKET`, dan hanya balasan PXE yang disuntikkan. Pastikan server berjalan dengan `sudo` (memerlukan `CAP_NET_RAW`), lalu periksa `sudo ss -lunp | grep ':67'`: yang boleh muncul adalah dnsmasq/NetworkManager milik ICS, bukan `python3 netboot.py`. Baris `Paket DHCP non-PXE diabaikan ... otoritas DHCP eksternal tetap menangani lease` di `dnsmasq/proxy-dhcp.log` adalah perilaku yang benar.
 
 ## Catatan
 

@@ -4,7 +4,7 @@ Netboot Debian Bookworm untuk BIOS lama - ProxyDHCP + TFTP
 
 Hanya titik masuk yang dapat dieksekusi. Seluruh perilaku ada di paket ``netboot``:
   - ``netboot.presenter.controller`` menghubungkan CLI dan siklus hidup di latar depan
-  - ``netboot.services.proxy_dhcp`` menjawab klien Etherboot/Patrolbot dan PXE biasa
+  - ``netboot.services.proxy_dhcp`` menyadap DHCP pasif dan menjawab klien Etherboot/Patrolbot serta PXE biasa
   - ``netboot.services.dnsmasq`` mengelola proses dnsmasq hanya TFTP
   - ``netboot.model.assets`` / ``netboot.model.menu`` menyiapkan berkas boot dan konfigurasi
 

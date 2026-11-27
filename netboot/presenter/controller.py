@@ -166,7 +166,7 @@ class NetbootController:
                 print(f"dnsmasq: DHCP + PXE + TFTP penuh di {tftp_root}")
             else:
                 print("DHCP eksternal: tetap menjadi otoritas IP (ProxyDHCP proyek hanya mengirim data berkas boot)")
-                print(f"netboot.py: responder ProxyDHCP dalam proses pada UDP 67 ({iface}) -> {PXELINUX_LOADER} @ {server_ip}")
+                print(f"netboot.py: responder ProxyDHCP pasif dengan menyadap UDP 67 ({iface}) -> {PXELINUX_LOADER} @ {server_ip}")
                 print(f"dnsmasq: hanya TFTP di {tftp_root}")
             print(f"dnsmasq: {dnsmasq_bin} (lokal={is_local_dnsmasq}) konf={conf_path}")
             daftar_menu = ["1. Boot ke Harddisk"] + [
@@ -232,7 +232,12 @@ class NetbootController:
             # BUKAN layanan latar: skrip ini memblokir. Jangan tutup terminal ini.
             # Mulai ProxyDHCP sebelum dnsmasq agar klien dapat boot segera setelah TFTP aktif.
             if not args.dhcp_authoritative:
-                start_proxy_dhcp(iface, server_ip, PXELINUX_LOADER)
+                responder = start_proxy_dhcp(iface, server_ip, PXELINUX_LOADER)
+                if responder.error:
+                    err(f"ProxyDHCP tidak dapat dimulai: {responder.error}. "
+                        "Jalankan dengan sudo/CAP_NET_RAW agar AF_PACKET tersedia.")
+                    stop_proxy_dhcp()
+                    return 1
             rc = 0
             try:
                 rc = run_dnsmasq_foreground(dnsmasq_bin, conf_path)

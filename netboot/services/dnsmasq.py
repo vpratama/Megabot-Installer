@@ -383,7 +383,7 @@ def show_status(tftp_root: Path, conf_path: Path, dnsmasq_bin: str = "dnsmasq", 
     print(f"berkas log: {log_file} ada={log_file.exists()}")
     if log_file.exists():
         print(log_file.read_text()[-2000:])
-    print("\n--- port mendengar (ProxyDHCP adalah utas Python di 67/udp; dnsmasq melayani 69/udp TFTP) ---")
+    print("\n--- port mendengar (ProxyDHCP menyadap 67/udp secara pasif; dnsmasq melayani 69/udp TFTP) ---")
     run(["ss", "-tulpn"], check=False)
     print("\nCatatan: skrip ini hanya berjalan di latar depan. Jika tidak ada pid dnsmasq yang tercantum,")
     print("server TIDAK berjalan. Mulai ulang - akan menghentikan sisa proyek terlebih dahulu.")

@@ -1,10 +1,12 @@
 #!ipxe
 # Megabot-Installer - netboot BIOS lama lewat iPXE
 # Disajikan oleh dnsmasq TFTP sebagai boot.ipxe
-# Menu bergaya GRUB dengan 3 pilihan:
+# Menu bergaya GRUB dengan 5 pilihan:
 #   1. Boot ke Harddisk
 #   2. Boot ISO debian-bookworm-mini.iso lewat RAM
 #   3. Boot ISO ghost-4-linux.iso lewat RAM
+#   4. Boot ISO tiny-core-plus.iso lewat RAM
+#   5. Boot ISO tiny-core.iso lewat RAM
 dhcp || echo Penyegaran DHCP gagal - memakai pengaturan jaringan yang ada
 set next-server 10.42.0.1
 set menu-timeout 10000
@@ -30,6 +32,8 @@ menu --name grub Megabot-Installer
 item --menu grub --key 1 local Boot ke Harddisk
 item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
 item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM
+item --menu grub --key 4 iso3 4. Boot ISO tiny-core-plus.iso lewat RAM
+item --menu grub --key 5 iso4 5. Boot ISO tiny-core.iso lewat RAM
 choose --menu grub --default ${menu-default} --timeout ${menu-timeout} selected || goto failed
 goto ${selected}
 
@@ -43,6 +47,8 @@ menu --name grub Megabot-Installer
 item --menu grub --key 1 local Boot ke Harddisk
 item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
 item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM
+item --menu grub --key 4 iso3 4. Boot ISO tiny-core-plus.iso lewat RAM
+item --menu grub --key 5 iso4 5. Boot ISO tiny-core.iso lewat RAM
 choose --menu grub --default ${menu-default} --timeout ${menu-timeout} selected || goto failed
 goto ${selected}
 
@@ -72,6 +78,26 @@ echo MEMDISK: tftp://${next-server}/memdisk iso raw
 echo ISO: tftp://${next-server}/isos/ghost-4-linux.iso
 kernel tftp://${next-server}/memdisk iso raw
 initrd tftp://${next-server}/isos/ghost-4-linux.iso
+boot || goto failed
+exit 0
+
+:iso3
+echo 4. Boot ISO tiny-core-plus.iso lewat RAM (MEMDISK)
+# "iso raw" diperlukan agar ISO hibrida masuk ke installer bawaan ISO.
+echo MEMDISK: tftp://${next-server}/memdisk iso raw
+echo ISO: tftp://${next-server}/isos/tiny-core-plus.iso
+kernel tftp://${next-server}/memdisk iso raw
+initrd tftp://${next-server}/isos/tiny-core-plus.iso
+boot || goto failed
+exit 0
+
+:iso4
+echo 5. Boot ISO tiny-core.iso lewat RAM (MEMDISK)
+# "iso raw" diperlukan agar ISO hibrida masuk ke installer bawaan ISO.
+echo MEMDISK: tftp://${next-server}/memdisk iso raw
+echo ISO: tftp://${next-server}/isos/tiny-core.iso
+kernel tftp://${next-server}/memdisk iso raw
+initrd tftp://${next-server}/isos/tiny-core.iso
 boot || goto failed
 exit 0
 :failed
