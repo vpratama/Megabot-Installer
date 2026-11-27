@@ -1,0 +1,81 @@
+#!ipxe
+# Netboot Debian Bookworm - BIOS lama lewat iPXE
+# Disajikan oleh dnsmasq TFTP sebagai boot.ipxe
+# Menu bergaya GRUB dengan 3 pilihan:
+#   1. Boot ke Harddisk
+#   2. Boot ISO debian-bookworm-mini.iso lewat RAM
+#   3. Boot ISO ghost-4-linux.iso lewat RAM
+dhcp || echo Penyegaran DHCP gagal - memakai pengaturan jaringan yang ada
+set next-server 10.42.0.1
+set menu-timeout 10000
+set menu-default local
+
+# --- Latar GRUB: grub-menu.png disajikan oleh dnsmasq TFTP ---
+# Memerlukan CONSOLE_CMD + CONSOLE_FRAMEBUFFER + IMAGE_PNG pada undionly.kpxe.
+# Coba gambar lebar 1366x768 lebih dulu, lalu mode VESA cadangan 640x480.
+# Jangan memakai --keep: gambar PNG yang tetap terdaftar mengganggu boot ISO
+# berikutnya lewat MEMDISK. Tanpa --keep latar tetap tergambar di framebuffer.
+goto show_grub_menu
+
+:show_grub_menu
+console --picture tftp://${next-server}/grub-menu.png --x 1366 --y 768 --left 64 --right 768 --top 96 --bottom 432 || console --picture tftp://${next-server}/grub-menu-640x480.png --x 640 --y 480 --left 32 --right 288 --top 48 --bottom 216 || goto menu_grub_text
+goto menu_grub
+
+:menu_grub
+colour --basic 7 --rgb 0xffd75f 3 || echo warna sorot tidak didukung
+colour --basic 0 --rgb 0x101018 0 || echo warna latar tidak didukung
+cpair --foreground 3 --background 0 0 || echo cpair tidak didukung
+cpair --foreground 0 --background 3 4 || echo cpair sorot tidak didukung
+menu --name grub GRUB - Menu Boot Debian
+item --menu grub --key 1 local Boot ke Harddisk
+item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
+item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM
+choose --menu grub --default ${menu-default} --timeout ${menu-timeout} selected || goto failed
+goto ${selected}
+
+:menu_grub_text
+# Menu teks cadangan dengan pilihan yang sama.
+colour --basic 7 --rgb 0xffd75f 3 || echo warna sorot tidak didukung
+colour --basic 0 --rgb 0x101018 0 || echo warna latar tidak didukung
+cpair --foreground 3 --background 0 0 || echo cpair tidak didukung
+cpair --foreground 0 --background 3 4 || echo cpair sorot tidak didukung
+menu --name grub GRUB - Menu Boot Debian
+item --menu grub --key 1 local Boot ke Harddisk
+item --menu grub --key 2 iso1 2. Boot ISO debian-bookworm-mini.iso lewat RAM
+item --menu grub --key 3 iso2 3. Boot ISO ghost-4-linux.iso lewat RAM
+choose --menu grub --default ${menu-default} --timeout ${menu-timeout} selected || goto failed
+goto ${selected}
+
+:local
+echo Boot ke Harddisk (sanboot --no-describe --drive 0x80)...
+sanboot --no-describe --drive 0x80 || goto local_fallback
+exit 0
+
+:local_fallback
+echo sanboot gagal - keluar dari iPXE agar BIOS mencoba perangkat boot berikutnya...
+exit 1
+
+:iso1
+echo 2. Boot ISO debian-bookworm-mini.iso lewat RAM (MEMDISK)
+# "iso raw" diperlukan agar ISO hibrida masuk ke installer bawaan ISO.
+echo MEMDISK: tftp://${next-server}/memdisk iso raw
+echo ISO: tftp://${next-server}/isos/debian-bookworm-mini.iso
+kernel tftp://${next-server}/memdisk iso raw
+initrd tftp://${next-server}/isos/debian-bookworm-mini.iso
+boot || goto failed
+exit 0
+
+:iso2
+echo 3. Boot ISO ghost-4-linux.iso lewat RAM (MEMDISK)
+# "iso raw" diperlukan agar ISO hibrida masuk ke installer bawaan ISO.
+echo MEMDISK: tftp://${next-server}/memdisk iso raw
+echo ISO: tftp://${next-server}/isos/ghost-4-linux.iso
+kernel tftp://${next-server}/memdisk iso raw
+initrd tftp://${next-server}/isos/ghost-4-linux.iso
+boot || goto failed
+exit 0
+:failed
+echo Boot gagal, masuk ke shell iPXE dalam 5 dtk
+sleep 5
+shell
+goto menu_grub_text

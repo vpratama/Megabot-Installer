@@ -1,19 +1,185 @@
-# Generated PXE boot configuration
-boot/pxelinux.cfg/
+# ============================================================
+# Berkas runtime netboot yang dihasilkan ulang oleh netboot.py
+# ============================================================
+# Folder isos/ tetap ada di repositori, tetapi isinya tidak di-track.
+/isos/*
+!/isos/.gitkeep
 
-# Generated/mounted ISO content
-boot/iso-mounted/
-boot/patched/
+# Menu PXELINUX di akar proyek dibuat ulang oleh netboot.py.
+/pxelinux.cfg/
 
-# Generated UEFI menu
-boot/uefi_menu.txt
+/dnsmasq/dnsmasq.pid
+/dnsmasq/dnsmasq.log
+/dnsmasq/proxy-dhcp.log
+/dnsmasq/netboot-server.out
 
-# Ignore all files inside isos/ but keep the folder itself
-isos/*
-!isos/.gitkeep
+# Hasil tangkapan diagnostik dan keluaran uji lama
+/*.pcap
+/*capture*.txt
+/tcpdump*.out
 
-# env files
+# ============================================================
+# .gitignore standar Python
+# ============================================================
+
+# Berkas hasil kompilasi / optimasi / DLL
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ekstensi C
+*.so
+
+# Distribusi / pengemasan
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+#  Berkas ini biasanya ditulis oleh skrip Python dari templat sebelum PyInstaller
+#  membangun berkas exe, untuk menyisipkan tanggal/informasi lainnya.
+*.manifest
+*.spec
+
+# Log pemasang
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Laporan uji unit / cakupan
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Terjemahan
+*.mo
+*.po
+
+# Berkas Django:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Berkas Flask:
+instance/
+.webassets-cache
+
+# Berkas Scrapy:
+.scrapy
+
+# Dokumentasi Sphinx
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+#   Untuk pustaka atau paket, Anda mungkin ingin mengabaikan berkas ini karena
+#   kode dapat dijalankan di banyak lingkungan; jika tidak, simpan di repositori:
+# .python-version
+
+# pipenv
+#   Sesuai pypa/pipenv#598, disarankan memasukkan Pipfile.lock ke version control.
+#   Namun, untuk kolaborasi dengan ketergantungan khusus platform atau tanpa
+#   dukungan lintas platform, pipenv dapat memasang dependensi yang tidak bekerja
+#   atau tidak memasang semua dependensi yang dibutuhkan.
+#Pipfile.lock
+
+# poetry
+#   Mirip Pipfile.lock, poetry.lock umumnya disarankan masuk version control.
+#   Ini sangat disarankan untuk paket biner demi reproduksibilitas, dan lebih
+#   sering diabaikan untuk pustaka.
+#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
+#poetry.lock
+
+# pdm
+#   Mirip Pipfile.lock, pdm.lock umumnya disarankan masuk version control.
+#pdm.lock
+#   pdm menyimpan konfigurasi seluruh proyek di .pdm.toml, tetapi sebaiknya
+#   berkas itu tidak dimasukkan ke version control.
+#   https://pdm.fming.dev/latest/usage/project/#working-with-configuration-directories
+.pdm.toml
+
+# PEP 582; dipakai misalnya oleh github.com/David-OConnor/pyflow dan github.com/pdm-project/pdm
+__pypackages__/
+
+# Berkas Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Berkas hasil parsing SageMath
+*.sage.py
+
+# Lingkungan
 .env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
 
-# Python cached files
-__pycache__
+# Pengaturan proyek Spyder
+.spyderproject
+.spyproject
+
+# Pengaturan proyek Rope
+.ropeproject
+
+# Dokumentasi mkdocs
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pemeriksa tipe Pyre
+.pyre/
+
+# Penganalisis statis pytype
+.pytype/
+
+# Simbol debug Cython
+cython_debug/
+
+# PyCharm
+#  Templat khusus JetBrains dikelola di berkas JetBrains.gitignore terpisah yang
+#  dapat ditemukan di https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
+#  dan dapat ditambahkan ke gitignore global atau digabungkan ke berkas ini.
+#  Untuk opsi yang lebih menyeluruh (tidak disarankan), aktifkan baris berikut
+#  agar seluruh folder idea diabaikan.
+#.idea/
